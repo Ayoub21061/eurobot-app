@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrôle des PAMI</title>
+<style>
+:root{--fond:#e9ecea;--carte:#fff;--encre:#17201d;--doux:#5a6662;--trait:#cbd2ce;
+  --bleu:#0b57c4;--jaune:#f7b500;--vert:#0a7a48;--rouge:#c4281b;--orange:#8f4a00}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--fond);color:var(--encre);
+  font:16px/1.3 system-ui,"Noto Sans","DejaVu Sans",sans-serif;font-variant-numeric:tabular-nums;
+  user-select:none;-webkit-user-select:none;overflow:hidden}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;min-height:52px;padding:0 16px;
+  color:inherit;background:#dde2df;cursor:pointer;touch-action:manipulation}
+button:active:not(:disabled){transform:translateY(1px);filter:brightness(.92)}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible{outline:3px solid var(--encre);outline-offset:2px}
+.b{background:var(--bleu);color:#fff}.j{background:var(--jaune);color:#17201d}
+
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--carte);border-bottom:1px solid var(--trait)}
+header h1{font-size:19px;flex:1;min-width:0}
+header h1 small{display:block;font-size:14px;font-weight:400;color:var(--doux)}
+header span{font-size:14px;color:var(--doux)}
+
+#alarme{background:var(--rouge);color:#fff;font-weight:700;padding:10px 14px}
+main{flex:1;overflow-y:auto;padding:14px;display:grid;gap:14px;align-content:start;grid-auto-rows:max-content;
+  grid-template-columns:repeat(auto-fit,minmax(232px,1fr))}
+body.coupe main{opacity:.35;pointer-events:none}
+#vide{grid-column:1/-1;padding:48px 16px;text-align:center;color:var(--doux)}
+#vide b{display:block;color:var(--encre);font-size:22px;margin-bottom:6px}
+
+.robot{background:var(--carte);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;max-width:520px;width:100%}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 14px;background:#d3d9d6;min-height:58px}
+.robot[data-e=BLEU] .tete{background:var(--bleu);color:#fff}
+.robot[data-e=JAUNE] .tete{background:var(--jaune)}
+.tete h2{font-size:20px;white-space:nowrap}
+.tete small{display:block;font-size:13px;font-weight:400}
+.tete button{min-height:44px;padding:0 12px;font-size:15px;background:#fff;color:var(--encre)}
+.corps{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.etat{font-size:24px;font-weight:800;line-height:1.1}
+.etat.vert{color:var(--vert)}.etat.rouge{color:var(--rouge)}.etat.orange{color:var(--orange)}
+.pas{display:flex;gap:4px;height:8px}
+.pas i{flex:1;border-radius:4px;background:#d9dedb}
+.pas i.fait{background:var(--vert)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px}
+dt{color:var(--doux)}dd{margin:0;text-align:right;font-weight:700}
+dd.oui{color:var(--rouge)}dd.marche{color:var(--vert)}
+.notes{list-style:none;padding:0;font-size:14px;font-weight:600;color:var(--orange)}
+.notes .bloc{color:var(--rouge)}
+.equipes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.equipes button{padding:0 6px;opacity:.5}
+.equipes button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--encre)}
+.equipes button:disabled{opacity:.25}
+.equipes button[aria-pressed=true]:disabled{opacity:.8}
+.robot.absent .corps>:not(.etat):not(.oublier){display:none}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:auto}
+.pad button{min-height:60px;padding:0;touch-action:none;font-size:15px}
+.pad button svg{width:30px;height:30px;display:block;margin:auto}
+.pad button.appui{background:var(--encre);color:#fff}
+.pad [data-m=AVANCER]{grid-column:2}.pad [data-m=GAUCHE]{grid-column:1}
+.pad [data-m=DROITE]{grid-column:3}.pad [data-m=RECULER]{grid-column:2}
+
+footer{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 14px;background:var(--carte);border-top:1px solid var(--trait)}
+footer button{min-height:72px;font-size:22px;color:#fff}
+#lancer{background:var(--vert)}#arreter{background:var(--rouge)}
+footer small{display:block;font-size:14px;font-weight:400}
+#barre{grid-column:1/-1;display:flex;gap:10px;min-height:0;padding:0;background:none;color:var(--doux);
+  font-size:14px;font-weight:400;text-align:left;align-items:center;min-height:28px}
+#barre b{color:var(--encre)}
+#dernier{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog{margin:auto;border:0;border-radius:12px;padding:16px;width:min(620px,94vw);max-height:86vh;color:var(--encre)}
+dialog::backdrop{background:#17201daa}
+dialog h2{font-size:20px;margin-bottom:10px}
+dialog ol{list-style:none;padding:0;height:46vh;overflow-y:auto;margin-bottom:12px}
+dialog li{padding:7px 0;border-bottom:1px solid var(--trait)}
+dialog li time{color:var(--doux);margin-right:10px}
+.n-erreur{color:var(--rouge);font-weight:700}.n-alerte{color:var(--orange)}.n-ok{color:var(--vert)}
+@media(max-width:560px){header{flex-wrap:wrap}header h1{flex-basis:100%}header button{flex:1}footer button{font-size:18px}}
+</style>
+</head>
+<body class="coupe">
+<header>
+  <h1>PAMI<small id="resume">Connexion au service…</small></h1>
+  <span>Toute l'équipe en</span>
+  <button class="b" data-tous="BLEU">Bleu</button>
+  <button class="j" data-tous="JAUNE">Jaune</button>
+</header>
+<div id="alarme" role="alert" hidden>Service injoignable. L'écran ne montre plus l'état réel des robots.</div>
+<main><div id="vide"><b>Aucun robot pour l'instant</b>Allume un PAMI : il apparaît ici dès qu'il rejoint le Wi-Fi.</div></main>
+<footer>
+  <button id="barre"><span id="dernier"></span><b>Journal</b></button>
+  <button id="lancer" disabled>Lancer</button>
+  <button id="arreter">Tout arrêter</button>
+</footer>
+<dialog><h2>Journal</h2><ol></ol><button id="fermer">Fermer</button></dialog>
+
+<script>
+const $ = (s, p = document) => p.querySelector(s);
+const main = $("main"), cartes = new Map();
+let ws, vu = 0, journalVu = "";
+
+const ETATS = {ATTENTE:["À l'arrêt",""], EN_COURS:["En route","vert"], CONTOURNEMENT:["Contourne","orange"],
+               TERMINE:["Terminé","vert"], BLOQUE:["Bloqué","rouge"]};
+const fleche = r => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${r}deg)"><path d="M12 20V4M5 11l7-7 7 7"/></svg>`;
+
+function envoyer(action, id, valeur) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({action, id, valeur}));
+}
+function texte(el, t) { if (el.textContent !== t) el.textContent = t; }
+
+function creerCarte(id) {
+  const c = document.createElement("section");
+  c.className = "robot";
+  c.innerHTML = `
+    <div class="tete"><h2></h2><button class="mode">Piloter</button></div>
+    <div class="corps">
+      <div class="etat"></div>
+      <div class="pas"></div>
+      <dl><dt>Moteurs</dt><dd class="mot"></dd><dt>Obstacle</dt><dd class="obs"></dd>
+          <dt>G / D</dt><dd class="dist"></dd></dl>
+      <ul class="notes"></ul>
+      <div class="equipes"><button class="b" data-v="BLEU">Bleu</button><button class="j" data-v="JAUNE">Jaune</button></div>
+      <div class="pad" hidden>
+        <button data-m="AVANCER" aria-label="Avancer">${fleche(0)}</button>
+        <button data-m="GAUCHE" aria-label="Tourner à gauche">${fleche(-90)}</button>
+        <button data-m="DROITE" aria-label="Tourner à droite">${fleche(90)}</button>
+        <button data-m="RECULER" aria-label="Reculer">${fleche(180)}</button>
+      </div>
+      <button class="oublier" hidden>Retirer de l'écran</button>
+    </div>`;
+  c.querySelectorAll(".equipes button").forEach(b => b.onclick = () => envoyer("equipe", id, b.dataset.v));
+  $(".oublier", c).onclick = () => envoyer("oublier", id);
+  $(".mode", c).onclick = () => {
+    const pilote = $(".pad", c).hidden;
+    $(".pad", c).hidden = !pilote; $("dl", c).hidden = $(".notes", c).hidden = $(".equipes", c).hidden = pilote;
+    texte($(".mode", c), pilote ? "Retour" : "Piloter");
+  };
+  // Maintenir = rouler, relâcher = stop. Chaque doigt est suivi séparément.
+  c.querySelectorAll(".pad button").forEach(b => {
+    let minuteur = null;
+    const stop = () => {
+      if (minuteur === null) return;
+      clearInterval(minuteur); minuteur = null; b.classList.remove("appui");
+      if (!$(".pad .appui", c)) envoyer("deplacer", id, "STOP");
+    };
+    b.onpointerdown = e => {
+      e.preventDefault(); if (minuteur !== null) return;
+      b.setPointerCapture(e.pointerId); b.classList.add("appui");
+      const go = () => b.disabled ? stop() : envoyer("deplacer", id, b.dataset.m);
+      minuteur = setInterval(go, 150); go();
+    };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = stop;
+    b.oncontextmenu = e => e.preventDefault();
+    window.addEventListener("blur", stop);
+  });
+  return c;
+}
+
+function majCarte(c, r) {
+  c.classList.toggle("absent", !r.connecte);
+  c.dataset.e = r.connecte && r.equipe || "";
+  const h = $("h2", c), sous = r.connecte ? r.ip + (r.rssi !== null ? ` · ${r.rssi} dBm` : "") : "";
+  if (h.dataset.t !== r.nom + sous) {
+    h.dataset.t = r.nom + sous; h.textContent = r.nom;
+    const s = document.createElement("small"); s.textContent = sous; h.append(s);
+  }
+  const [nom, couleur] = r.connecte ? ETATS[r.etat] || [r.etat, ""] : ["Déconnecté", "rouge"];
+  const et = $(".etat", c); texte(et, nom); et.className = "etat " + couleur;
+
+  const [fait, total] = r.etape.split("/").map(Number), pas = $(".pas", c);
+  if (pas.children.length !== total) pas.replaceChildren(...Array.from({length: total || 0}, () => document.createElement("i")));
+  [...pas.children].forEach((p, i) => p.classList.toggle("fait", r.etat === "TERMINE" || i < fait));
+
+  const mot = $(".mot", c); texte(mot, r.moteurs ? "En marche" : "Arrêt"); mot.classList.toggle("marche", r.moteurs);
+  const obs = $(".obs", c); texte(obs, r.obstacle ? "Oui" : "Non"); obs.classList.toggle("oui", r.obstacle);
+  const cm = d => d === null ? "libre" : d;
+  texte($(".dist", c), `${cm(r.gauche)} / ${cm(r.droite)}${r.gauche === null && r.droite === null ? "" : " cm"}`);
+
+  const notes = $(".notes", c), cle = JSON.stringify([r.blocages, r.alertes, r.redemarrages]);
+  if (notes.dataset.c !== cle) {
+    notes.dataset.c = cle;
+    const li = (t, k) => { const e = document.createElement("li"); e.textContent = t; e.className = k; return e; };
+    notes.replaceChildren(...r.blocages.map(t => li(t, "bloc")), ...r.alertes.map(t => li(t, "")),
+      ...(r.redemarrages ? [li(`A redémarré ${r.redemarrages} fois`, "")] : []));
+  }
+  c.querySelectorAll(".equipes button").forEach(b => {
+    b.setAttribute("aria-pressed", b.dataset.v === (r.equipe_voulue || r.equipe)); b.disabled = r.actif;
+  });
+  c.querySelectorAll(".pad button").forEach(b => b.disabled = r.actif || !r.connecte);
+  $(".mode", c).hidden = !r.connecte; $(".oublier", c).hidden = r.connecte;
+}
+
+function afficher(v) {
+  const ids = new Set(v.robots.map(r => r.id));
+  for (const [id, c] of cartes) if (!ids.has(id)) { c.remove(); cartes.delete(id); }
+  v.robots.forEach((r, i) => {
+    if (!cartes.has(r.id)) cartes.set(r.id, creerCarte(r.id));
+    const c = cartes.get(r.id);
+    if (main.children[i + 1] !== c) main.insertBefore(c, main.children[i + 1] || null);
+    majCarte(c, r);
+  });
+  $("#vide").hidden = v.robots.length > 0;
+
+  const co = v.robots.filter(r => r.connecte), prets = v.robots.filter(r => r.pret), roule = v.robots.filter(r => r.actif && r.connecte);
+  texte($("#resume"), `${co.length} connecté${co.length > 1 ? "s" : ""} sur ${v.robots.length}`);
+  const l = $("#lancer"), manque = v.robots.length - prets.length - roule.length;
+  const t = prets.length ? `Lancer ${prets.length} robot${prets.length > 1 ? "s" : ""}` : roule.length ? "En route" : "Lancer";
+  const s = manque && prets.length ? `${manque} non prêt${manque > 1 ? "s" : ""}` : !prets.length && !roule.length ? "Aucun robot prêt" : "";
+  if (l.dataset.t !== t + s) {
+    l.dataset.t = t + s; l.textContent = t;
+    if (s) { const e = document.createElement("small"); e.textContent = s; l.append(e); }
+  }
+  l.disabled = !prets.length;
+
+  const cle = JSON.stringify(v.journal);
+  if (cle !== journalVu) {
+    journalVu = cle;
+    const d = v.journal[0]; texte($("#dernier"), d ? `${d.h}  ${d.texte}` : "");
+    $("dialog ol").replaceChildren(...v.journal.map(j => {
+      const li = document.createElement("li"), h = document.createElement("time");
+      h.textContent = j.h; li.className = "n-" + j.niveau; li.append(h, j.texte); return li;
+    }));
+  }
+}
+
+function connecter() {
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onmessage = e => { vu = Date.now(); document.body.classList.remove("coupe"); afficher(JSON.parse(e.data)); };
+  ws.onclose = () => setTimeout(connecter, 1000);
+}
+setInterval(() => {
+  const coupe = Date.now() - vu > 1500;
+  document.body.classList.toggle("coupe", coupe);
+  $("#alarme").hidden = !coupe || performance.now() < 2500;
+  if (coupe) { $("#lancer").disabled = true; }
+}, 300);
+
+document.querySelectorAll("[data-tous]").forEach(b => b.onclick = () => envoyer("equipe", null, b.dataset.tous));
+$("#lancer").onclick = () => envoyer("lancer");
+$("#arreter").onclick = () => envoyer("arreter");
+$("#barre").onclick = () => $("dialog").showModal();
+$("#fermer").onclick = () => $("dialog").close();
+connecter();
+</script>
+</body>
+</html>
