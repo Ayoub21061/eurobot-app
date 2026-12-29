@@ -2,80 +2,123 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <title>Contrôle des PAMI</title>
 <style>
 :root{--fond:#e9ecea;--carte:#fff;--encre:#17201d;--doux:#5a6662;--trait:#cbd2ce;
-  --bleu:#0b57c4;--jaune:#f7b500;--vert:#0a7a48;--rouge:#c4281b;--orange:#8f4a00}
+  --bleu:#0b57c4;--jaune:#f7b500;--vert:#0a7a48;--rouge:#c4281b;--orange:#8f4a00;--m:14px}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{display:flex;flex-direction:column;background:var(--fond);color:var(--encre);
+body{height:100dvh;display:grid;grid-template:"tete" auto "alarme" auto "vue" minmax(0,1fr) "pied" auto/minmax(0,1fr);
+  background:var(--fond);color:var(--encre);
   font:16px/1.3 system-ui,"Noto Sans","DejaVu Sans",sans-serif;font-variant-numeric:tabular-nums;
-  user-select:none;-webkit-user-select:none;overflow:hidden}
+  user-select:none;-webkit-user-select:none;overflow:hidden;overscroll-behavior:none}
 button{font:inherit;font-weight:700;border:0;border-radius:8px;min-height:52px;padding:0 16px;
   color:inherit;background:#dde2df;cursor:pointer;touch-action:manipulation}
-button:active:not(:disabled){transform:translateY(1px);filter:brightness(.92)}
+button:active:not(:disabled){filter:brightness(.92)}
 button:disabled{opacity:.42;cursor:default}
 button:focus-visible{outline:3px solid var(--encre);outline-offset:2px}
+button small{display:block;font-size:14px;font-weight:400}
 .b{background:var(--bleu);color:#fff}.j{background:var(--jaune);color:#17201d}
 
-header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--carte);border-bottom:1px solid var(--trait)}
-header h1{font-size:19px;flex:1;min-width:0}
-header h1 small{display:block;font-size:14px;font-weight:400;color:var(--doux)}
-header span{font-size:14px;color:var(--doux)}
+/* En-tête : prend la couleur de l'équipe, visible de loin */
+header{grid-area:tete;display:flex;align-items:center;gap:12px;padding:8px var(--m);
+  padding-top:max(8px,env(safe-area-inset-top));background:var(--carte);border-bottom:1px solid var(--trait)}
+body[data-e=BLEU] header{background:var(--bleu);color:#fff;border-color:var(--bleu)}
+body[data-e=JAUNE] header{background:var(--jaune);border-color:var(--jaune)}
+header h1{flex:1;min-width:0;font-size:20px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 small{display:block;font-size:14px;font-weight:400}
+.vues{display:flex;padding:4px;gap:4px;border-radius:10px;background:#17201d1f}
+.vues button{min-height:48px;padding:0 18px;background:none}
+.vues [aria-selected=true]{background:#fff;color:var(--encre)}
 
-#alarme{background:var(--rouge);color:#fff;font-weight:700;padding:10px 14px}
-main{flex:1;overflow-y:auto;padding:14px;display:grid;gap:14px;align-content:start;grid-auto-rows:max-content;
-  grid-template-columns:repeat(auto-fit,minmax(232px,1fr))}
+#alarme{grid-area:alarme;background:var(--rouge);color:#fff;font-weight:700;padding:10px var(--m)}
+main{grid-area:vue;overflow-y:auto;padding:var(--m)}
 body.coupe main{opacity:.35;pointer-events:none}
-#vide{grid-column:1/-1;padding:48px 16px;text-align:center;color:var(--doux)}
-#vide b{display:block;color:var(--encre);font-size:22px;margin-bottom:6px}
+.vide{padding:40px 16px;text-align:center;color:var(--doux)}
+.vide b{display:block;color:var(--encre);font-size:22px;margin-bottom:6px}
+.vert{color:var(--vert)}.rouge{color:var(--rouge)}.orange{color:var(--orange)}
 
-.robot{background:var(--carte);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;max-width:520px;width:100%}
-.tete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 14px;background:#d3d9d6;min-height:58px}
-.robot[data-e=BLEU] .tete{background:var(--bleu);color:#fff}
-.robot[data-e=JAUNE] .tete{background:var(--jaune)}
-.tete h2{font-size:20px;white-space:nowrap}
-.tete small{display:block;font-size:13px;font-weight:400}
-.tete button{min-height:44px;padding:0 12px;font-size:15px;background:#fff;color:var(--encre)}
-.corps{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;flex:1}
-.etat{font-size:24px;font-weight:800;line-height:1.1}
-.etat.vert{color:var(--vert)}.etat.rouge{color:var(--rouge)}.etat.orange{color:var(--orange)}
-.seq{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;background:#eef1ef;font-size:14px;width:100%}
-.seq:disabled{opacity:1;background:none;padding:0;min-height:20px}
-.pas{display:flex;gap:4px;flex:1;min-width:0}
-.pas i{flex:1;height:8px;border-radius:4px;background:#ccd3cf}
-.pas.icones{gap:2px}
-.pas.icones i{height:26px;background:none;display:grid;place-items:center;color:var(--doux);max-width:34px}
-.pas svg{width:18px;height:18px}
-.pas i.fait{background:var(--vert);color:#fff}
-dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px}
-dt{color:var(--doux)}dd{margin:0;text-align:right;font-weight:700}
-dd.oui{color:var(--rouge)}dd.marche{color:var(--vert)}
-.notes{list-style:none;padding:0;font-size:14px;font-weight:600;color:var(--orange)}
-.notes .bloc{color:var(--rouge)}
-.equipes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
-.equipes button{padding:0 6px;opacity:.5}
-.equipes button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--encre)}
+/* Vue Match */
+#match{display:flex;flex-direction:column;gap:var(--m);min-height:100%}
+.equipes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.equipes.choisie button{opacity:.5}
+.equipes.choisie button[aria-pressed=true]{opacity:1;box-shadow:inset 0 0 0 4px var(--encre),inset 0 0 0 7px #fff}
 .equipes button:disabled{opacity:.25}
-.equipes button[aria-pressed=true]:disabled{opacity:.8}
-.robot.absent .corps>:not(.etat):not(.oublier){display:none}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:auto}
-.pad button{min-height:60px;padding:0;touch-action:none;font-size:15px}
-.pad button svg{width:30px;height:30px;display:block;margin:auto}
-.pad button.appui{background:var(--encre);color:#fff}
-.pad [data-m=AVANCER]{grid-column:2}.pad [data-m=GAUCHE]{grid-column:1}
-.pad [data-m=DROITE]{grid-column:3}.pad [data-m=RECULER]{grid-column:2}
+.equipes.choisie button[aria-pressed=true]:disabled{opacity:.8}
+#tous-equipe button{min-height:60px;font-size:20px}
+#robots{flex:1;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));grid-auto-rows:minmax(150px,1fr);max-height:420px}
+.robot{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;padding:14px;font-weight:400;
+  background:var(--carte);border-radius:12px;min-width:0}
+.robot .nom{font-size:18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.robot .nom em{font-style:normal;font-size:14px;padding:2px 8px;border-radius:6px}
+.robot .nom em:empty{display:none}
+.robot .statut{font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1.05;margin:auto 0}
+.robot .note{font-size:15px;font-weight:600;min-height:20px}
+.robot[data-s=pret]{background:var(--vert);color:#fff}
+.robot[data-s=pret] .statut{color:#fff}
+.robot[data-s=pret] .note:not(:empty){background:#fff;border-radius:6px;padding:4px 8px}
+.robot[data-s=stop]{background:var(--rouge);color:#fff}
+.robot[data-s=stop] :is(.statut,.note){color:#fff}
+.robot[data-s=stop] .pas i,.robot[data-s=pret] .pas i{background:#ffffff55}
+.pas{display:flex;gap:4px}
+.pas i{flex:1;height:10px;border-radius:5px;background:#ccd3cf}
+.pas i.fait{background:var(--vert)}
+.robot[data-s=stop] .pas i.fait{background:#fff}
 
-footer{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:6px 14px 12px;background:var(--carte);border-top:1px solid var(--trait)}
-footer button{min-height:64px;font-size:22px;color:#fff}
-#lancer{background:var(--vert)}#arreter{background:var(--rouge)}
-footer small{display:block;font-size:14px;font-weight:400}
-#barre{grid-column:1/-1;display:flex;gap:10px;min-height:0;padding:0;background:none;color:var(--doux);
-  font-size:14px;font-weight:400;text-align:left;align-items:center;min-height:28px}
+/* Vue Réglage : liste des robots + fiche du robot choisi */
+#reglage{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--m);align-items:start;max-width:1100px;margin:0 auto}
+#reglage>.vide{grid-column:1/-1}
+#liste{display:grid;gap:8px}
+#liste button{text-align:left;min-height:60px;background:var(--carte);padding:6px 14px}
+#liste button[aria-current=true]{background:var(--encre);color:#fff}
+#liste button[aria-current=true] small{color:#fff}
+#fiche{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);background:var(--carte);border-radius:12px;padding:14px;gap:14px 22px}
+#fiche>div{display:flex;flex-direction:column;gap:12px;min-width:0}
+#fiche h2{font-size:22px;line-height:1.15}
+#fiche h2 small{display:block;font-size:14px;font-weight:400;color:var(--doux)}
+#fiche h3{font-size:14px;font-weight:400;color:var(--doux);margin-bottom:-6px}
+#f-etat{font-size:24px;font-weight:800;line-height:1.1}
+#fiche .equipes button{min-height:48px}
+.seq{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 12px;background:#eef1ef;width:100%;text-align:left}
+.seq:disabled{opacity:1}
+.icones{display:flex;flex-wrap:wrap;gap:4px 6px;flex:1;min-width:0;font-weight:400}
+.icones svg{width:20px;height:20px;display:block}
+.icones i{color:var(--doux)}.icones i.fait{color:var(--vert)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+dt{color:var(--doux)}dd{margin:0;text-align:right;font-weight:700}
+.notes{list-style:none;padding:0;font-size:15px;font-weight:600;color:var(--orange)}
+.notes .bloc{color:var(--rouge)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{min-height:76px;padding:0;touch-action:none}
+.pad svg{width:34px;height:34px;display:block;margin:auto}
+.pad button.appui{background:var(--encre);color:#fff}
+.pad [data-m=AVANCER]{grid-area:1/2}.pad [data-m=GAUCHE]{grid-area:2/1}
+.pad [data-m=DROITE]{grid-area:2/3}.pad [data-m=RECULER]{grid-area:2/2}
+#fiche.absent>div>:not(.reste){display:none}
+
+/* Pied : partir et arrêter, toujours au même endroit */
+footer{grid-area:pied;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:4px var(--m) 12px;
+  padding-bottom:max(12px,env(safe-area-inset-bottom));background:var(--carte);border-top:1px solid var(--trait)}
+footer>button{min-height:72px;font-size:22px;line-height:1.15;color:#fff}
+.maintien{position:relative;overflow:hidden;touch-action:none;-webkit-touch-callout:none}
+.maintien span{position:relative}
+.maintien::before{content:"";position:absolute;inset:0;background:#17201d73;transform:scaleX(0);transform-origin:left}
+.maintien.tenu::before{transform:none;transition:transform .6s linear}
+#lancer{background:var(--vert)}.stop{background:var(--rouge);color:#fff}
+#barre{grid-column:1/-1;display:flex;gap:10px;min-height:36px;padding:0;background:none;color:var(--doux);
+  font-size:14px;font-weight:400;line-height:1.3;text-align:left;align-items:center}
 #barre b{color:var(--encre)}
 #dernier{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n-erreur{color:var(--rouge);font-weight:700}.n-alerte{color:var(--orange)}.n-ok{color:var(--vert)}
+.entrees{list-style:none;padding:0;overflow-y:auto}
+.entrees li{padding:7px 0;border-bottom:1px solid var(--trait)}
+.entrees time{color:var(--doux);font-weight:400;margin-right:10px}
+aside{display:none;grid-area:cote;background:var(--carte);border-left:1px solid var(--trait);padding:14px;flex-direction:column;gap:8px;min-height:0}
+aside h2{font-size:16px}
+
 dialog{margin:auto;border:0;border-radius:12px;padding:16px;width:min(620px,94vw);max-height:86vh;color:var(--encre)}
 dialog::backdrop{background:#17201daa}
 dialog h2{font-size:20px;margin-bottom:10px}
@@ -109,40 +152,105 @@ dialog h2{font-size:20px;margin-bottom:10px}
 .ef label{flex:1;display:flex;align-items:center;gap:10px;min-height:48px;min-width:170px}
 .ef input{width:26px;height:26px;accent-color:var(--encre)}
 #sauver{background:var(--encre);color:#fff}#essayer{background:var(--vert);color:#fff}
-@media(max-width:640px){#etapes li{flex-wrap:wrap}.mvt{flex-basis:80%;max-width:none}#etapes .regle{margin-left:34px}.ef label{flex-basis:100%}.ef button{flex:1}}
-@media(max-width:560px){header{flex-wrap:wrap}header h1{flex-basis:100%}header button{flex:1}footer button{font-size:18px}}
+
+#journal .entrees{height:46vh;margin-bottom:12px}
+.eh .stop{padding:0 20px}
+
+/* Ordinateur portable : le journal reste affiché à droite */
+@media(min-width:1200px) and (min-height:600px){
+  :root{--m:20px}
+  body{grid-template:"tete tete" auto "alarme alarme" auto "vue cote" minmax(0,1fr) "pied pied" auto/minmax(0,1fr) 320px}
+  aside{display:flex}#barre{display:none}footer{padding-top:12px}
+  footer>button{min-height:84px;font-size:26px}
+}
+/* Téléphone debout */
+@media(max-width:640px){
+  :root{--m:12px}
+  header{gap:8px}header h1{font-size:18px}.vues button{padding:0 11px}
+  #robots{grid-template-columns:1fr;grid-auto-rows:auto;flex:none;max-height:none}
+  .robot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 14px}
+  .robot .statut{font-size:24px;margin:0;grid-area:1/2;text-align:right}
+  .robot .note,.robot .pas{grid-column:1/-1;min-height:0}.robot .note:empty{display:none}
+  .robot .nom{justify-content:start}
+  #reglage,#fiche{grid-template-columns:minmax(0,1fr)}
+  #liste{grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);overflow-x:auto}
+  footer>button{font-size:19px;padding:0 8px}
+  #editeur{width:100vw;height:100dvh;border-radius:0;max-width:none}
+  .eh h2{flex-basis:50%}.eh .stop{order:0}.eh [role=tablist]{order:1;flex:1}.eh [role=tab]{flex:1}
+  .ev{flex-wrap:wrap}
+  #etapes li{flex-wrap:wrap}.mvt{flex-basis:80%;max-width:none}#etapes .regle{margin-left:34px}
+  .ef label{flex-basis:100%}.ef button{flex:1}.ef #essayer{flex-basis:100%}
+}
+/* Téléphone couché : les deux gros boutons passent à droite */
+@media(max-height:480px) and (min-width:560px){
+  body{grid-template:"tete tete" auto "alarme alarme" auto "vue pied" minmax(0,1fr)/minmax(0,1fr) 210px}
+  header{padding-block:4px}.vues button{min-height:44px}
+  footer{grid-template:minmax(0,1fr) minmax(0,1fr) auto/minmax(0,1fr);border-top:0;border-left:1px solid var(--trait);padding-top:12px}
+  #barre{grid-row:3;grid-column:1}
+  #tous-equipe button{min-height:48px}
+  #robots{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));grid-auto-rows:minmax(120px,auto)}
+  .robot .statut{font-size:24px}
+  #reglage{grid-template-columns:120px minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){.maintien.tenu::before{transition-timing-function:steps(3)}}
 </style>
 </head>
-<body class="coupe">
+<body class="coupe" data-vue="match">
 <header>
-  <h1>PAMI<small id="resume">Connexion au service…</small></h1>
-  <span>Toute l'équipe en</span>
-  <button class="b" data-tous="BLEU">Bleu</button>
-  <button class="j" data-tous="JAUNE">Jaune</button>
+  <h1><span id="titre">PAMI</span><small id="resume">Connexion au service…</small></h1>
+  <div class="vues" role="tablist">
+    <button role="tab" data-vue="match" aria-selected="true">Match</button>
+    <button role="tab" data-vue="reglage" aria-selected="false">Réglage</button>
+  </div>
 </header>
-<div id="alarme" role="alert" hidden>Service injoignable. L'écran ne montre plus l'état réel des robots.</div>
-<main><div id="vide"><b>Aucun robot pour l'instant</b>Allume un PAMI : il apparaît ici dès qu'il rejoint le Wi-Fi.</div></main>
+<div id="alarme" role="alert" hidden>Connexion au Pi perdue. Cet écran ne peut plus arrêter les robots, il se reconnecte tout seul.</div>
+<main>
+  <div id="match">
+    <div class="equipes" id="tous-equipe"><button class="b" data-v="BLEU">Bleu</button><button class="j" data-v="JAUNE">Jaune</button></div>
+    <div id="robots"></div>
+    <div class="vide"><b>Aucun robot pour l'instant</b>Allume un PAMI : il apparaît ici dès qu'il rejoint le Wi-Fi.</div>
+  </div>
+  <div id="reglage" hidden>
+    <div id="liste"></div>
+    <section id="fiche">
+      <div>
+        <h2 class="reste"></h2>
+        <div id="f-etat" class="reste"></div>
+        <ul class="notes"></ul>
+        <div class="equipes"><button class="b" data-v="BLEU">Bleu</button><button class="j" data-v="JAUNE">Jaune</button></div>
+        <button class="seq"><span class="icones"></span><span class="mod"></span></button>
+        <dl><dt>Moteurs</dt><dd id="f-mot"></dd><dt>Obstacle</dt><dd id="f-obs"></dd>
+            <dt>Distance gauche</dt><dd id="f-g"></dd><dt>Distance droite</dt><dd id="f-d"></dd></dl>
+        <button id="oublier" class="reste" hidden>Retirer de l'écran</button>
+      </div>
+      <div><h3>Piloter : maintenir pour rouler</h3><div class="pad"></div></div>
+    </section>
+    <div class="vide"><b>Aucun robot à régler</b>Allume un PAMI : il apparaît ici dès qu'il rejoint le Wi-Fi.</div>
+  </div>
+</main>
+<aside><h2>Journal</h2><ol class="entrees"></ol></aside>
 <footer>
   <button id="barre"><span id="dernier"></span><b>Journal</b></button>
-  <button id="lancer" disabled>Lancer</button>
-  <button id="arreter">Tout arrêter</button>
+  <button id="lancer" class="maintien" disabled></button>
+  <button id="arreter" class="stop">Tout arrêter</button>
 </footer>
-<dialog id="journal"><h2>Journal</h2><ol></ol><button id="fermer">Fermer</button></dialog>
+<dialog id="journal"><h2>Journal</h2><ol class="entrees"></ol><button id="fermer">Fermer</button></dialog>
 <dialog id="editeur">
   <div class="eh"><h2></h2>
     <div role="tablist" style="display:flex;gap:12px"><button class="b" role="tab" data-t="BLEU">Bleu</button><button class="j" role="tab" data-t="JAUNE">Jaune</button></div>
+    <button class="stop" id="arreter2">Tout arrêter</button>
   </div>
   <div class="ev"><span id="total"></span><div class="regle" id="vitesse"><span>Vitesse</span></div></div>
   <ol id="etapes"></ol>
   <div id="erreur" role="alert" hidden></div>
   <div class="ef"><label><input type="checkbox" id="tous">Copier sur tous les PAMI</label>
-    <button id="annuler">Annuler</button><button id="sauver">Enregistrer</button><button id="essayer"></button></div>
+    <button id="annuler">Annuler</button><button id="sauver">Enregistrer</button><button id="essayer" class="maintien"></button></div>
 </dialog>
 
 <script>
-const $ = (s, p = document) => p.querySelector(s);
-const main = $("main"), cartes = new Map();
-let vue = {robots: []}, ws, vu = 0, journalVu = "";
+const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => p.querySelectorAll(s);
+const tuiles = new Map(), lignes = new Map();
+let vue = {robots: []}, ws, vu = 0, journalVu = "", mode = "match", choisi = null;
 
 const ETATS = {ATTENTE:["À l'arrêt",""], EN_COURS:["En route","vert"], CONTOURNEMENT:["Contourne","orange"],
                TERMINE:["Terminé","vert"], BLOQUE:["Bloqué","rouge"]};
@@ -153,134 +261,203 @@ const IC = {AVANCER: ["Avancer", fleche(0)], RECULER: ["Reculer", fleche(180)],
   PAUSE: ["Pause", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>']};
 function tourne(s) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(${s})"><path d="M4 9h10a6 6 0 0 1 0 12h-3M9 4 4 9l5 5"/></svg>`; }
 
+
 function envoyer(action, id, valeur) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({action, id, valeur}));
 }
 function texte(el, t) { if (el.textContent !== t) el.textContent = t; }
-
-function creerCarte(id) {
-  const c = document.createElement("section");
-  c.className = "robot";
-  c.innerHTML = `
-    <div class="tete"><h2></h2><button class="mode">Piloter</button></div>
-    <div class="corps">
-      <div class="etat"></div>
-      <button class="seq" aria-label="Modifier la séquence"><span class="pas"></span><span class="mod">Modifier</span></button>
-      <dl><dt>Moteurs</dt><dd class="mot"></dd><dt>Obstacle</dt><dd class="obs"></dd>
-          <dt>G / D</dt><dd class="dist"></dd></dl>
-      <ul class="notes"></ul>
-      <div class="equipes"><button class="b" data-v="BLEU">Bleu</button><button class="j" data-v="JAUNE">Jaune</button></div>
-      <div class="pad" hidden>
-        <button data-m="AVANCER" aria-label="Avancer">${fleche(0)}</button>
-        <button data-m="GAUCHE" aria-label="Tourner à gauche">${fleche(-90)}</button>
-        <button data-m="DROITE" aria-label="Tourner à droite">${fleche(90)}</button>
-        <button data-m="RECULER" aria-label="Reculer">${fleche(180)}</button>
-      </div>
-      <button class="oublier" hidden>Retirer de l'écran</button>
-    </div>`;
-  c.querySelectorAll(".equipes button").forEach(b => b.onclick = () => envoyer("equipe", id, b.dataset.v));
-  $(".seq", c).onclick = () => ouvrirEditeur(id);
-  $(".oublier", c).onclick = () => envoyer("oublier", id);
-  $(".mode", c).onclick = () => {
-    const pilote = $(".pad", c).hidden;
-    $(".pad", c).hidden = !pilote; $(".seq", c).hidden = $("dl", c).hidden = $(".notes", c).hidden = $(".equipes", c).hidden = pilote;
-    texte($(".mode", c), pilote ? "Retour" : "Piloter");
+function neuf(balise, classe, t) {
+  const e = document.createElement(balise);
+  if (classe) e.className = classe;
+  if (t !== undefined) e.textContent = t;
+  return e;
+}
+// Texte principal + précision en petit, sans reconstruire le bouton à chaque message.
+function libelle(b, t, s = "") {
+  if (b.dataset.t === t + "|" + s) return;
+  b.dataset.t = t + "|" + s;
+  const e = neuf("span", "", t); if (s) e.append(neuf("small", "", s));
+  b.replaceChildren(e);
+}
+// Départ : il faut garder le doigt 0,6 s, pour qu'un effleurement ne lance rien.
+function maintenir(b, action) {
+  let t = null;
+  const fin = () => { clearTimeout(t); t = null; b.classList.remove("tenu"); };
+  const debut = () => {
+    if (b.disabled || t !== null) return;
+    b.classList.add("tenu");
+    t = setTimeout(() => { fin(); if (!b.disabled) action(); }, 600);
   };
-  // Maintenir = rouler, relâcher = stop. Chaque doigt est suivi séparément.
-  c.querySelectorAll(".pad button").forEach(b => {
-    let minuteur = null;
-    const stop = () => {
-      if (minuteur === null) return;
-      clearInterval(minuteur); minuteur = null; b.classList.remove("appui");
-      if (!$(".pad .appui", c)) envoyer("deplacer", id, "STOP");
-    };
-    b.onpointerdown = e => {
-      e.preventDefault(); if (minuteur !== null) return;
-      b.setPointerCapture(e.pointerId); b.classList.add("appui");
-      const go = () => b.disabled ? stop() : envoyer("deplacer", id, b.dataset.m);
-      minuteur = setInterval(go, 150); go();
-    };
-    b.onpointerup = b.onpointercancel = b.onlostpointercapture = stop;
-    b.oncontextmenu = e => e.preventDefault();
-    window.addEventListener("blur", stop);
-  });
-  return c;
+  b.onpointerdown = e => { if (e.button === 0) debut(); };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = b.onblur = fin;
+  b.onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) debut(); } };
+  b.onkeyup = fin;
+  b.oncontextmenu = e => e.preventDefault();
+  window.addEventListener("blur", fin);
+}
+function pastilles(boite, n, fait, tout) {
+  if (boite.childElementCount !== n) boite.replaceChildren(...Array.from({length: n}, () => neuf("i")));
+  [...boite.children].forEach((p, i) => p.classList.toggle("fait", tout || i < fait));
+}
+const robotChoisi = () => vue.robots.find(r => r.id === choisi);
+
+// ---------- vue Match ----------
+// Un robot = une tuile : son état se lit de loin, et rien dessus ne peut le faire bouger.
+function resumer(r) {
+  if (!r.connecte) return ["stop", "Déconnecté", ""];
+  if (r.actif) return ["", ETATS[r.etat][0], ETATS[r.etat][1]];
+  if (r.etat === "BLOQUE") return ["stop", "Bloqué", ""];
+  if (!r.pret) return ["", "Pas prêt", "orange"];
+  if (r.etat === "TERMINE") return ["", "Terminé", "vert"];
+  return ["pret", "Prêt", ""];
+}
+function creerTuile(id) {
+  const b = neuf("button", "robot");
+  b.append(neuf("span", "nom"), neuf("span", "statut"), neuf("span", "note"), neuf("span", "pas"));
+  $(".nom", b).append(neuf("span"), neuf("em"));
+  b.onclick = () => { choisi = id; changerVue("reglage"); };
+  return b;
+}
+function majTuile(b, r) {
+  const [s, t, couleur] = resumer(r), e = r.connecte && r.equipe;
+  b.dataset.s = s;
+  texte($(".nom span", b), r.nom);
+  const em = $("em", b); texte(em, e ? (e === "BLEU" ? "Bleu" : "Jaune") : ""); em.className = e ? (e === "BLEU" ? "b" : "j") : "";
+  const st = $(".statut", b); texte(st, t); st.className = "statut " + couleur;
+  const notes = r.connecte ? [...r.blocages, ...r.alertes] : ["Vérifie la batterie et le Wi-Fi"];
+  const n = $(".note", b); texte(n, notes.join(", ")); n.className = "note " + (r.blocages.length ? "rouge" : "orange");
+  const [fait, total] = r.etape.split("/").map(Number), p = $(".pas", b);
+  p.hidden = !(r.connecte && (r.actif || r.etat === "TERMINE" || r.etat === "BLOQUE"));
+  pastilles(p, total || 0, fait, r.etat === "TERMINE");
+}
+function majEquipes(boite, equipe, bloque) {
+  boite.classList.toggle("choisie", !!equipe);
+  $$("button", boite).forEach(b => { b.setAttribute("aria-pressed", b.dataset.v === equipe); b.disabled = bloque; });
 }
 
-function majCarte(c, r) {
-  c.classList.toggle("absent", !r.connecte);
-  c.dataset.e = r.connecte && r.equipe || "";
-  const h = $("h2", c), sous = r.connecte ? r.ip + (r.rssi !== null ? ` · ${r.rssi} dBm` : "") : "";
-  if (h.dataset.t !== r.nom + sous) {
-    h.dataset.t = r.nom + sous; h.textContent = r.nom;
-    const s = document.createElement("small"); s.textContent = sous; h.append(s);
-  }
+// ---------- vue Réglage ----------
+function creerLigne(id) {
+  const b = neuf("button");
+  b.onclick = () => { choisi = id; afficher(vue); };
+  return b;
+}
+function signal(rssi) { return rssi === null ? "" : ` · Signal ${rssi >= -60 ? "bon" : rssi >= -72 ? "moyen" : "faible"} (${rssi} dBm)`; }
+function majFiche(r) {
+  $("#fiche").classList.toggle("absent", !r.connecte);
+  libelle($("#fiche h2"), r.nom, r.connecte ? r.ip + signal(r.rssi) : "");
   const [nom, couleur] = r.connecte ? ETATS[r.etat] || [r.etat, ""] : ["Déconnecté", "rouge"];
-  const et = $(".etat", c); texte(et, nom); et.className = "etat " + couleur;
+  const et = $("#f-etat"); texte(et, nom); et.className = "reste " + couleur;
 
-  const [fait, total] = r.etape.split("/").map(Number), pas = $(".pas", c);
-  const mvts = r.programmable && r.equipe ? r.sequences[r.equipe].etapes.map(e => e[0]) : null;
-  const ic = mvts && mvts.length <= 5, clePas = ic ? mvts.join() : String(total);
-  if (pas.dataset.c !== clePas) {
-    pas.dataset.c = clePas; pas.classList.toggle("icones", !!ic);
-    pas.replaceChildren(...Array.from({length: ic ? mvts.length : total || 0}, (_, i) => {
-      const e = document.createElement("i"); if (ic) e.innerHTML = IC[mvts[i]][1]; return e; }));
-  }
-  const sq = $(".seq", c); sq.disabled = !r.programmable; $(".mod", c).hidden = !r.programmable;
-  texte($(".mod", c), r.equipe ? "Modifier" : "Modifier les séquences");
-  [...pas.children].forEach((p, i) => p.classList.toggle("fait", r.etat === "TERMINE" || i < fait));
-
-  const mot = $(".mot", c); texte(mot, r.moteurs ? "En marche" : "Arrêt"); mot.classList.toggle("marche", r.moteurs);
-  const obs = $(".obs", c); texte(obs, r.obstacle ? "Oui" : "Non"); obs.classList.toggle("oui", r.obstacle);
-  const cm = d => d === null ? "libre" : d;
-  texte($(".dist", c), `${cm(r.gauche)} / ${cm(r.droite)}${r.gauche === null && r.droite === null ? "" : " cm"}`);
-
-  const notes = $(".notes", c), cle = JSON.stringify([r.blocages, r.alertes, r.redemarrages]);
+  const notes = $(".notes"), cle = JSON.stringify([r.id, r.blocages, r.alertes, r.redemarrages]);
   if (notes.dataset.c !== cle) {
     notes.dataset.c = cle;
-    const li = (t, k) => { const e = document.createElement("li"); e.textContent = t; e.className = k; return e; };
-    notes.replaceChildren(...r.blocages.map(t => li(t, "bloc")), ...r.alertes.map(t => li(t, "")),
-      ...(r.redemarrages ? [li(`A redémarré ${r.redemarrages} fois`, "")] : []));
+    notes.replaceChildren(...r.blocages.map(t => neuf("li", "bloc", t)), ...r.alertes.map(t => neuf("li", "", t)),
+      ...(r.redemarrages ? [neuf("li", "", `A redémarré ${r.redemarrages} fois`)] : []));
   }
-  c.querySelectorAll(".equipes button").forEach(b => {
-    b.setAttribute("aria-pressed", b.dataset.v === (r.equipe_voulue || r.equipe)); b.disabled = r.actif;
-  });
-  c.querySelectorAll(".pad button").forEach(b => b.disabled = r.actif || !r.connecte);
-  $(".mode", c).hidden = !r.connecte; $(".oublier", c).hidden = r.connecte;
+  notes.hidden = !notes.childElementCount;
+  majEquipes($("#fiche .equipes"), r.equipe_voulue || r.equipe, r.actif);
+
+  const sq = $(".seq"), ic = $(".icones"), etapes = r.programmable && r.equipe ? r.sequences[r.equipe].etapes : null;
+  const cs = JSON.stringify([r.programmable, etapes]);
+  if (ic.dataset.c !== cs) {
+    ic.dataset.c = cs;
+    if (etapes) ic.replaceChildren(...etapes.map(e => { const i = neuf("i"); i.innerHTML = IC[e[0]][1]; return i; }));
+    else ic.textContent = r.programmable ? "Séquences Bleu et Jaune" : "Séquence fixe (ancien firmware)";
+    texte($(".mod"), r.programmable ? "Modifier" : ""); sq.disabled = !r.programmable;
+  }
+  if (etapes) { const fait = +r.etape.split("/")[0]; [...ic.children].forEach((p, i) => p.classList.toggle("fait", r.etat === "TERMINE" || i < fait)); }
+
+  const cm = d => d === null ? "libre" : d + " cm";
+  const mot = $("#f-mot"); texte(mot, r.moteurs ? "En marche" : "Arrêt"); mot.className = r.moteurs ? "vert" : "";
+  const obs = $("#f-obs"); texte(obs, r.obstacle ? "Oui" : "Non"); obs.className = r.obstacle ? "rouge" : "";
+  texte($("#f-g"), cm(r.gauche)); texte($("#f-d"), cm(r.droite));
+  $$(".pad button").forEach(b => b.disabled = r.actif || !r.connecte);
+  $("#oublier").hidden = r.connecte;
+}
+// Maintenir = rouler, relâcher = stop. Chaque doigt est suivi séparément.
+for (const m of ["AVANCER", "GAUCHE", "DROITE", "RECULER"]) {
+  const b = neuf("button"); b.dataset.m = m; b.innerHTML = IC[m][1]; b.setAttribute("aria-label", IC[m][0]);
+  let minuteur = null, id = null;
+  const stop = () => {
+    if (minuteur === null) return;
+    clearInterval(minuteur); minuteur = null; b.classList.remove("appui");
+    if (!$(".pad .appui")) envoyer("deplacer", id, "STOP");
+  };
+  b.onpointerdown = e => {
+    e.preventDefault(); if (minuteur !== null) return;
+    id = choisi; b.setPointerCapture(e.pointerId); b.classList.add("appui");
+    const go = () => b.disabled || id !== choisi ? stop() : envoyer("deplacer", id, m);
+    minuteur = setInterval(go, 150); go();
+  };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = stop;
+  b.oncontextmenu = e => e.preventDefault();
+  window.addEventListener("blur", stop);
+  document.addEventListener("visibilitychange", stop);
+  $(".pad").append(b);
 }
 
+// ---------- affichage ----------
+function ranger(boite, map, robots, creer, maj) {
+  const ids = new Set(robots.map(r => r.id));
+  for (const [id, e] of map) if (!ids.has(id)) { e.remove(); map.delete(id); }
+  robots.forEach((r, i) => {
+    if (!map.has(r.id)) map.set(r.id, creer(r.id));
+    const e = map.get(r.id);
+    if (boite.children[i] !== e) boite.insertBefore(e, boite.children[i] || null);
+    maj(e, r);
+  });
+}
+const nb = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 function afficher(v) {
   vue = v; suivreEssai();
-  const ids = new Set(v.robots.map(r => r.id));
-  for (const [id, c] of cartes) if (!ids.has(id)) { c.remove(); cartes.delete(id); }
-  v.robots.forEach((r, i) => {
-    if (!cartes.has(r.id)) cartes.set(r.id, creerCarte(r.id));
-    const c = cartes.get(r.id);
-    if (main.children[i + 1] !== c) main.insertBefore(c, main.children[i + 1] || null);
-    majCarte(c, r);
-  });
-  $("#vide").hidden = v.robots.length > 0;
+  const rs = v.robots, co = rs.filter(r => r.connecte), prets = rs.filter(r => r.pret), roule = co.filter(r => r.actif);
+  if (!robotChoisi()) choisi = rs.length ? rs[0].id : null;
+  const r = robotChoisi();
 
-  const co = v.robots.filter(r => r.connecte), prets = v.robots.filter(r => r.pret), roule = v.robots.filter(r => r.actif && r.connecte);
-  texte($("#resume"), `${co.length} connecté${co.length > 1 ? "s" : ""} sur ${v.robots.length}`);
-  const l = $("#lancer"), manque = v.robots.length - prets.length - roule.length;
-  const t = prets.length ? `Lancer ${prets.length} robot${prets.length > 1 ? "s" : ""}` : roule.length ? "En route" : "Lancer";
-  const s = manque && prets.length ? `${manque} non prêt${manque > 1 ? "s" : ""}` : !prets.length && !roule.length ? "Aucun robot prêt" : "";
-  if (l.dataset.t !== t + s) {
-    l.dataset.t = t + s; l.textContent = t;
-    if (s) { const e = document.createElement("small"); e.textContent = s; l.append(e); }
+  // La couleur n'est affichée que si les robots l'ont confirmée, et tous la même.
+  const couleurs = new Set(co.map(x => x.equipe)), eq = couleurs.size === 1 ? [...couleurs][0] : null;
+  document.body.dataset.e = eq || "";
+  texte($("#titre"), eq ? `Équipe ${eq === "BLEU" ? "bleue" : "jaune"}` : couleurs.size > 1 ? "Équipes différentes" : "Équipe à choisir");
+  texte($("#resume"), rs.length ? `${roule.length ? roule.length + " en route" : nb(prets.length, "prêt")} sur ${rs.length} PAMI` : "Aucun PAMI vu");
+  $("meta[name=theme-color]").content = eq === "BLEU" ? "#0b57c4" : eq === "JAUNE" ? "#f7b500" : "#ffffff";
+
+  $$(".vide").forEach(e => e.hidden = rs.length > 0);
+  $("#robots").hidden = $("#liste").hidden = $("#fiche").hidden = !rs.length;
+  majEquipes($("#tous-equipe"), eq, !co.length || roule.length > 0);
+  ranger($("#robots"), tuiles, rs, creerTuile, majTuile);
+  ranger($("#liste"), lignes, rs, creerLigne, (b, x) => {
+    libelle(b, x.nom, resumer(x)[1]); b.setAttribute("aria-current", x.id === choisi);
+  });
+  if (r) majFiche(r);
+
+  const l = $("#lancer");
+  if (mode === "match") {
+    const manque = rs.length - prets.length - roule.length;
+    l.disabled = !prets.length;
+    if (prets.length) libelle(l, `Lancer ${prets.length} PAMI`, manque ? `${manque} pas prêt${manque > 1 ? "s" : ""}, maintenir pour partir` : "Maintenir pour partir");
+    else libelle(l, roule.length ? "En route" : "Lancer", roule.length ? "" : "Aucun PAMI prêt");
+  } else {
+    l.disabled = !(r && r.pret);
+    libelle(l, r ? `Lancer ${r.nom} seul` : "Lancer", l.disabled ? (r && r.actif && r.connecte ? "En route" : "Pas prêt") : "Maintenir pour partir");
   }
-  l.disabled = !prets.length;
 
   const cle = JSON.stringify(v.journal);
   if (cle !== journalVu) {
     journalVu = cle;
-    const d = v.journal[0]; texte($("#dernier"), d ? `${d.h}  ${d.texte}` : "");
-    $("#journal ol").replaceChildren(...v.journal.map(j => {
-      const li = document.createElement("li"), h = document.createElement("time");
-      h.textContent = j.h; li.className = "n-" + j.niveau; li.append(h, j.texte); return li;
-    }));
+    const d = v.journal[0], der = $("#dernier");
+    texte(der, d ? `${d.h}  ${lisible(d.texte)}` : ""); der.className = d ? "n-" + d.niveau : "";
+    $$(".entrees").forEach(ol => ol.replaceChildren(...v.journal.map(j => {
+      const li = neuf("li", "n-" + j.niveau); li.append(neuf("time", "", j.h), lisible(j.texte)); return li;
+    })));
   }
+}
+// Le journal du Pi contient les noms du firmware (EN_COURS…) : on affiche ceux de l'écran.
+const lisible = t => t.replace(/\b[A-Z_]+\b/g, m => ETATS[m] ? ETATS[m][0] : m);
+function changerVue(m) {
+  mode = m;
+  $("#match").hidden = m !== "match"; $("#reglage").hidden = m !== "reglage";
+  $$(".vues button").forEach(b => b.setAttribute("aria-selected", b.dataset.vue === m));
+  $("main").scrollTop = 0; afficher(vue);
 }
 
 // ---------- éditeur de séquences ----------
@@ -348,7 +525,7 @@ function dessiner() {
   a.disabled = s.etapes.length >= 20;
   a.onclick = () => { s.etapes.push(["AVANCER", 1000]); dessiner(); liste.scrollTop = liste.scrollHeight; };
   liste.append(a); liste.scrollTop = haut; majTotal();
-  $("#essayer").textContent = `Enregistrer et lancer ${edEq}`;
+  libelle($("#essayer"), `Enregistrer et lancer ${edEq}`, "Maintenir le bouton");
 }
 function erreur(t) { $("#erreur").textContent = t; $("#erreur").hidden = false; }
 async function sauver(lancer) {
@@ -370,23 +547,33 @@ function suivreEssai() {
 ed.querySelectorAll("[role=tab]").forEach(b => b.onclick = () => { edEq = b.dataset.t; dessiner(); });
 $("#annuler").onclick = () => ed.close();
 $("#sauver").onclick = () => sauver(false);
-$("#essayer").onclick = () => sauver(true);
+maintenir($("#essayer"), () => sauver(true));
+
 
 function connecter() {
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  ws.onmessage = e => { vu = Date.now(); document.body.classList.remove("coupe"); afficher(JSON.parse(e.data)); };
-  ws.onclose = () => setTimeout(connecter, 1000);
+  const s = ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`), debut = Date.now();
+  let fini = false;
+  const relancer = () => { if (fini) return; fini = true; clearInterval(veille); s.onmessage = null; s.close(); setTimeout(connecter, 1000); };
+  // Wi-Fi coupé : le navigateur peut mettre des minutes à s'en rendre compte.
+  const veille = setInterval(() => { if (Date.now() - Math.max(vu, debut) > 4000) relancer(); }, 500);
+  s.onmessage = e => { vu = Date.now(); document.body.classList.remove("coupe"); afficher(JSON.parse(e.data)); };
+  s.onclose = relancer;
 }
 setInterval(() => {
   const coupe = Date.now() - vu > 1500;
   document.body.classList.toggle("coupe", coupe);
   $("#alarme").hidden = !coupe || performance.now() < 2500;
-  if (coupe) { $("#lancer").disabled = true; }
+  if (coupe) $("#lancer").disabled = true;
 }, 300);
 
-document.querySelectorAll("[data-tous]").forEach(b => b.onclick = () => envoyer("equipe", null, b.dataset.tous));
-$("#lancer").onclick = () => envoyer("lancer");
-$("#arreter").onclick = () => { essai = null; envoyer("arreter"); };
+function toutArreter() { essai = null; envoyer("arreter"); }
+$$(".vues button").forEach(b => b.onclick = () => changerVue(b.dataset.vue));
+$$("#tous-equipe button").forEach(b => b.onclick = () => envoyer("equipe", null, b.dataset.v));
+$$("#fiche .equipes button").forEach(b => b.onclick = () => envoyer("equipe", choisi, b.dataset.v));
+$(".seq").onclick = () => ouvrirEditeur(choisi);
+$("#oublier").onclick = () => envoyer("oublier", choisi);
+maintenir($("#lancer"), () => envoyer("lancer", mode === "match" ? null : choisi));
+$("#arreter").onclick = $("#arreter2").onclick = toutArreter;
 $("#barre").onclick = () => $("#journal").showModal();
 $("#fermer").onclick = () => $("#journal").close();
 connecter();
