@@ -3,8 +3,8 @@ import asyncio
 import contextlib
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import Body, FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
 
 from .robots import Gestionnaire
 
@@ -22,6 +22,16 @@ def creer_app(g: Gestionnaire) -> FastAPI:
     @app.get("/api/etat")
     async def etat():
         return g.vue()
+
+    @app.put("/api/sequences/{rid}")
+    async def sequences(rid: int, corps: dict = Body(...)):
+        try:
+            g.enregistrer_sequences(rid, corps.get("sequences"), corps.get("tous") is True)
+        except ValueError as e:
+            return JSONResponse({"erreur": str(e)}, status_code=422)
+        except OSError as e:
+            return JSONResponse({"erreur": f"Écriture impossible sur le Pi : {e}"}, status_code=500)
+        return {"ok": True}
 
     @app.websocket("/ws")
     async def ws(socket: WebSocket):

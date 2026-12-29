@@ -1,8 +1,9 @@
 """Gestion des robots : découverte, état, commandes.
 
-Protocole (identique au firmware actuel des PAMI) :
+Protocole :
   PAMI -> Pi  (UDP 4211) : STATE;id=1;moteurs=0;obstacle=0;equipe=BLEU;etat=ATTENTE;...
   Pi -> PAMI  (UDP 4210) : EQUIPE:BLEU, START, ABORT, AVANCER, RECULER, GAUCHE, DROITE, STOP
+                           SEQ:BLEU:<code>:<vitesse>:A1500,G700   (firmware 2)
 
 Aucune adresse IP n'est écrite ici : un robot existe dès qu'il envoie son
 premier message, et on lui répond à l'adresse d'où il vient d'écrire.
@@ -11,14 +12,16 @@ import asyncio
 import time
 from collections import deque
 
+from .sequences import EQUIPES, Sequences, code, message
+
 PORT_CMD = 4210
 PORT_TELEM = 4211
 DELAI_DECONNEXION = 2.0   # s sans message = déconnecté
 ESSAIS = 15               # nombre max d'envois d'une commande
 PAUSE_ESSAI = 0.1         # s entre deux envois
+PAUSE_ECHEC = 5.0         # s avant de réessayer une synchronisation refusée
 DISTANCE_SUSPECTE = 2     # cm : en dessous, le capteur est sans doute mal câblé
 
-EQUIPES = ("BLEU", "JAUNE")
 MOUVEMENTS = ("AVANCER", "RECULER", "GAUCHE", "DROITE", "STOP")
 ETATS_ACTIFS = ("EN_COURS", "CONTOURNEMENT")
 
@@ -44,8 +47,10 @@ def _entier(valeur):
 
 
 class Robot:
-    def __init__(self, rid):
+    def __init__(self, rid, sequences):
         self.id = rid
+        self.sequences = sequences
+        self.prochain_essai = 0.0
         self.adresse = None
         self.champs = {}
         self.vu = 0.0
@@ -82,6 +87,15 @@ class Robot:
         limite = time.monotonic() - DELAI_DECONNEXION
         return sum(t > limite for t in self.sources.values()) > 1
 
+    @property
+    def programmable(self):
+        """Firmware 2 ou plus : accepte les séquences envoyées par le Pi."""
+        return (_entier(self.champs.get("fw")) or 1) >= 2
+
+    def sequence_a_jour(self, equipe):
+        cle = {"BLEU": "sb", "JAUNE": "sj"}[equipe]
+        return self.champs.get(cle) == code(self.sequences.lire(self.id)[equipe])
+
     def distance(self, cle):
         d = _entier(self.champs.get(cle))
         return None if d is None or d >= 999 else d
@@ -97,6 +111,8 @@ class Robot:
             raisons.append("Choisis une équipe")
         elif self.equipe_voulue and self.equipe != self.equipe_voulue:
             raisons.append("Changement d'équipe en cours")
+        elif self.programmable and not self.sequence_a_jour(self.equipe):
+            raisons.append("Envoi de la séquence")
         return raisons
 
     def alertes(self):
@@ -126,16 +142,21 @@ class Robot:
             "etat": self.etat, "etape": self.champs.get("etape", "0/0"),
             "actif": self.actif, "rssi": _entier(self.champs.get("rssi")),
             "redemarrages": self.redemarrages,
+            "programmable": self.programmable,
+            "sequences": self.sequences.lire(self.id),
             "blocages": blocages, "alertes": self.alertes(),
             "pret": not blocages and not self.actif,
         }
 
 
 class Gestionnaire(asyncio.DatagramProtocol):
-    def __init__(self):
+    def __init__(self, sequences=None):
+        self.sequences = sequences or Sequences()
         self.robots = {}
         self.journal = deque(maxlen=50)
         self.transport = None
+        if self.sequences.erreur:
+            self.noter(self.sequences.erreur, "erreur")
 
     # ---------- réseau ----------
     async def demarrer(self, hote="0.0.0.0", port=PORT_TELEM):
@@ -156,7 +177,7 @@ class Gestionnaire(asyncio.DatagramProtocol):
         rid = champs["id"]
         robot = self.robots.get(rid)
         if robot is None:
-            robot = self.robots[rid] = Robot(rid)
+            robot = self.robots[rid] = Robot(rid, self.sequences)
         maintenant = time.monotonic()
 
         avant, apres = _entier(robot.champs.get("up")), _entier(champs.get("up"))
@@ -192,10 +213,22 @@ class Gestionnaire(asyncio.DatagramProtocol):
                 if r.etait_connecte and not r.connecte:
                     r.etait_connecte = False
                     self.noter(f"{r.nom} déconnecté", "erreur")
-                # Robot redémarré : il a oublié son équipe, on la lui redonne.
-                if (r.connecte and r.equipe_voulue and r.equipe != r.equipe_voulue
-                        and not r.actif and (r.tache is None or r.tache.done())):
-                    self._envoyer_equipe(r)
+                self._synchroniser(r)
+
+    def _synchroniser(self, r):
+        """Redonne au robot ce qui lui manque : après un redémarrage, il a oublié
+        son équipe et ses séquences ; après une modification, il a l'ancienne."""
+        if (not r.connecte or r.actif or r.id_en_double or time.monotonic() < r.prochain_essai
+                or (r.tache and not r.tache.done())):
+            return
+        if r.programmable:
+            for e in EQUIPES:
+                if not r.sequence_a_jour(e):
+                    self._commande(r, message(e, self.sequences.lire(r.id)[e]),
+                                   lambda x, e=e: x.sequence_a_jour(e), f"séquence {e}")
+                    return
+        if r.equipe_voulue and r.equipe != r.equipe_voulue:
+            self._envoyer_equipe(r)
 
     # ---------- commandes confirmées ----------
     def _commande(self, robot, message, confirmee, libelle, minimum=1):
@@ -217,6 +250,7 @@ class Gestionnaire(asyncio.DatagramProtocol):
             await asyncio.sleep(PAUSE_ESSAI)
             if essai >= minimum and robot.messages > depart and confirmee(robot):
                 return True
+        robot.prochain_essai = time.monotonic() + PAUSE_ECHEC
         self.noter(f"{robot.nom} n'a pas confirmé : {libelle}", "erreur")
         return False
 
@@ -261,6 +295,15 @@ class Gestionnaire(asyncio.DatagramProtocol):
         r = self.robots.get(rid)
         if r and mouvement in MOUVEMENTS and not r.actif:
             self.envoyer(r, mouvement)
+
+    def enregistrer_sequences(self, rid, seqs, tous=False):
+        rids = sorted({rid, *self.robots}) if tous else [rid]
+        self.sequences.enregistrer(rids, seqs)
+        for i in rids:
+            if i in self.robots:
+                self.robots[i].prochain_essai = 0.0
+                self._synchroniser(self.robots[i])
+        self.noter("Séquences enregistrées : " + ", ".join(f"PAMI {i}" for i in rids), "ok")
 
     def oublier(self, rid):
         r = self.robots.get(rid)

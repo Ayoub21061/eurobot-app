@@ -1,11 +1,13 @@
 """python3 -m unittest discover tests"""
 import asyncio
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from eurobot.robots import Gestionnaire, lire_telemetrie   # noqa: E402
+from eurobot.sequences import DEFAUT, Sequences, verifier   # noqa: E402
 from simulateur import creer   # noqa: E402
 
 PORT = 14211
@@ -21,17 +23,23 @@ async def attendre(condition, delai=4):
 
 class Tests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.g = Gestionnaire()
+        self.dossier = tempfile.TemporaryDirectory()
+        self.fichier = Path(self.dossier.name) / "donnees" / "sequences.json"
+        self.g = Gestionnaire(Sequences(self.fichier))
         await self.g.demarrer("127.0.0.1", PORT)
         self.faux = []
 
     async def asyncTearDown(self):
         self.g._surveillance.cancel()
+        for r in self.g.robots.values():
+            if r.tache:
+                r.tache.cancel()
         for f in self.faux:
             f.tache.cancel()
             f.transport.close()
         self.g.transport.close()
         await asyncio.sleep(0.05)
+        self.dossier.cleanup()
 
     async def pami(self, rid, **k):
         f = await creer(rid, PORT, **k)
@@ -121,6 +129,71 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.g.deplacer(1, "RECULER")
         await asyncio.sleep(0.2)
         self.assertNotIn("RECULER", f.recus)
+
+
+    COURTE = {"BLEU": {"vitesse": 80, "etapes": [["DROITE", 300], ["PAUSE", 200], ["AVANCER", 400]]},
+              "JAUNE": {"vitesse": 50, "etapes": [["RECULER", 500]]}}
+
+    async def test_sequence_modifiee_envoyee_et_jouee(self):
+        a, b = await self.pami(1), await self.pami(2)
+        self.g.choisir_equipe("BLEU")
+        await attendre(lambda: all(r["pret"] for r in self.g.vue()["robots"]))
+        self.g.enregistrer_sequences(1, self.COURTE)
+        self.assertFalse(self.g.robots[1].vue()["pret"])      # pas de départ avec l'ancienne
+        self.assertTrue(await attendre(lambda: self.g.robots[1].vue()["pret"]))
+        self.assertEqual(a.seq["BLEU"], [("DROITE", .3), ("STOP", .2), ("AVANCER", .4)])
+        self.assertEqual(b.seq["BLEU"][0], ("AVANCER", 1.5))   # l'autre robot n'a pas changé
+        self.g.lancer(1)
+        self.assertTrue(await attendre(lambda: a.etat == "TERMINE", 2))
+
+    async def test_sequence_conservee_et_redonnee(self):
+        f = await self.pami(1)
+        self.g.enregistrer_sequences(1, self.COURTE)
+        self.assertEqual(Sequences(self.fichier).lire(1), self.COURTE)
+        self.assertTrue(await attendre(lambda: len(f.seq["JAUNE"]) == 1))
+        f.redemarrer()
+        self.assertTrue(await attendre(lambda: len(f.seq["JAUNE"]) == 1))
+
+    async def test_sequence_pour_tous(self):
+        fs = [await self.pami(i) for i in (1, 2, 3)]
+        self.g.enregistrer_sequences(2, self.COURTE, tous=True)
+        self.assertTrue(await attendre(lambda: all(len(f.seq["JAUNE"]) == 1 for f in fs)))
+
+    async def test_modification_pendant_le_trajet_attend_la_fin(self):
+        f = await self.pami(1)
+        self.g.choisir_equipe("BLEU")
+        await attendre(lambda: self.g.robots[1].vue()["pret"])
+        self.g.lancer()
+        await attendre(lambda: self.g.robots[1].actif)
+        self.g.enregistrer_sequences(1, self.COURTE)
+        await asyncio.sleep(0.6)
+        self.assertEqual(len(f.seq["JAUNE"]), 3)
+        self.g.arreter()
+        self.assertTrue(await attendre(lambda: len(f.seq["JAUNE"]) == 1))
+
+    async def test_ancien_firmware_toujours_utilisable(self):
+        f = await self.pami(1, ancien=True)
+        self.g.choisir_equipe("BLEU")
+        self.assertTrue(await attendre(lambda: self.g.robots[1].vue()["pret"]))
+        self.assertFalse(any(m.startswith("SEQ") for m in f.recus))
+
+    def test_sequences_incorrectes_refusees(self):
+        def avec(**k):
+            return {**DEFAUT, "BLEU": {**DEFAUT["BLEU"], **k}}
+        for s in (None, {}, avec(etapes=[]), avec(etapes=[["AVANCER", 100]] * 21), avec(vitesse=300),
+                  avec(vitesse="60"), avec(etapes=[["VOLER", 500]]), avec(etapes=[["AVANCER", 0]]),
+                  avec(etapes=[["AVANCER", 1.5]]), avec(etapes=["AVANCER"]), avec(etapes=[[[], 500]])):
+            with self.assertRaises(ValueError):
+                verifier(s)
+
+    def test_fichier_abime(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.json"
+            for contenu in ("{", "[]", '{"1": {}}'):
+                f.write_text(contenu)
+                s = Sequences(f)
+                self.assertIsNotNone(s.erreur)
+                self.assertEqual(s.lire(1), DEFAUT)
 
 
 if __name__ == "__main__":

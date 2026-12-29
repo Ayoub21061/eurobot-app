@@ -2,11 +2,16 @@
 
     PAMI (ESP32) <--UDP--> service Python sur le Pi <--WebSocket--> écran du Pi, Mac, téléphone
 
-Fonctionne avec le firmware actuel des PAMI, sans rien retéléverser.
+Les séquences BLEU et JAUNE se règlent dans l'interface (bouton « Modifier »).
+Il faut pour ça le firmware 2 (`firmware/main.cpp`). Un PAMI resté sur l'ancien
+firmware marche toujours, avec ses séquences fixes.
 
 | Fichier | Rôle |
 |---|---|
 | `eurobot/robots.py` | Découverte des robots, état, commandes confirmées |
+| `eurobot/sequences.py` | Séquences : vérification, enregistrement |
+| `donnees/sequences.json` | Tes séquences (créé au premier enregistrement, à sauvegarder) |
+| `firmware/main.cpp` | Code des ESP32 |
 | `eurobot/serveur.py` | Page web et WebSocket |
 | `eurobot/web/index.html` | L'interface |
 | `simulateur.py` | Faux PAMI pour tester sans matériel |
@@ -49,6 +54,21 @@ Puis ouvrir http://localhost:8000
        sudo nmcli connection up "NOM_DU_HOTSPOT"
 
 5. `sudo reboot` : l'interface s'ouvre toute seule.
+
+## Mettre à jour une installation existante
+
+Sans internet. Tes séquences enregistrées sont conservées.
+
+    scp eurobot-app.zip robotecam@192.168.4.1:~/       # depuis le Mac
+    ssh robotecam@192.168.4.1
+    unzip -o eurobot-app.zip && sudo systemctl restart eurobot
+
+Puis recharger la page (sur l'écran du Pi : `sudo reboot`).
+
+## Mettre à jour le firmware des PAMI
+
+Remplacer `src/main.cpp` du projet PlatformIO par `firmware/main.cpp`, puis
+téléverser avec `ID_ROBOT = 1` sur la carte 1 et `ID_ROBOT = 2` sur la carte 2.
 
 ## Au quotidien
 
